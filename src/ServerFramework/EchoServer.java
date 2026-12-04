@@ -1,6 +1,7 @@
 package ServerFramework;
 
 import java.util.ArrayList;
+import java.io.File;
 
 public class EchoServer extends AbstractServer {
     //Class variables *************************************************
@@ -48,7 +49,9 @@ public class EchoServer extends AbstractServer {
     }
 
     public void handleEnvelopeCommand(Envelope env, ConnectionToClient client) {
+
         if (env.getCommand().equals("login")) {
+
             String userName = env.getArg1();
             userName = userName.trim();
             client.setInfo("userName", userName);

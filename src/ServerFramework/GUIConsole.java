@@ -4,6 +4,7 @@ import javax.swing.*;
 import java.awt.event.*;
 import java.awt.*;
 import java.io.IOException;
+import java.io.File;
 
 public class GUIConsole extends JFrame implements ChatIF {
 
@@ -22,8 +23,18 @@ public class GUIConsole extends JFrame implements ChatIF {
     private JLabel userLB = new JLabel("User Name: ", JLabel.RIGHT);
     private JLabel messageLB = new JLabel("Message: ", JLabel.RIGHT);
     private JTextArea messageList = new JTextArea();
+    // Remember the local file selected by the user.
+// The file is not uploaded at this stage.
+    private File selectedFile;
+
+// Open the file-selection window.
+    private JButton browseB = new JButton("Browse");
+
+// Display the selected filename.
+    private JLabel selectedFileLB = new JLabel("No file selected");
 
     public GUIConsole(String host, int port) {
+
         super("Simple Chat GUI");
 
         setSize(300, 400);
@@ -49,6 +60,18 @@ public class GUIConsole extends JFrame implements ChatIF {
         bottom.add(sendB);
         bottom.add(closeB);
         bottom.add(quitB);
+
+        // Create a panel for the file-selection controls.
+        JPanel fileSelectionPanel = new JPanel(new BorderLayout(5, 5));
+
+// Place the Browse button on the left.
+        fileSelectionPanel.add(browseB, BorderLayout.WEST);
+
+// Display the filename beside the button.
+        fileSelectionPanel.add(selectedFileLB, BorderLayout.CENTER);
+
+// Place the file-selection panel above the chat area.
+        add(fileSelectionPanel, BorderLayout.NORTH);
         setVisible(true);
 
         //All event handlers here
@@ -70,6 +93,37 @@ public class GUIConsole extends JFrame implements ChatIF {
                     System.out.println("User Name as of OpenB:" + userName);
 
                     connectToServer(host, port, userName);
+                }
+            }
+        });
+
+        // Run this code whenever the user clicks Browse.
+        browseB.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+
+                // Create a window for choosing a local file.
+                JFileChooser chooser = new JFileChooser();
+
+                // Allow the user to select files only.
+                chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+
+                // Open the chooser above the client window.
+                int result = chooser.showOpenDialog(GUIConsole.this);
+
+                // Continue only if the user selected a file and clicked Open.
+                if (result == JFileChooser.APPROVE_OPTION) {
+
+                    // Remember the selected file for later uploading.
+                    selectedFile = chooser.getSelectedFile();
+
+                    // Show the filename in the client window.
+                    selectedFileLB.setText(selectedFile.getName());
+
+                    // Show the full path when hovering over the filename.
+                    selectedFileLB.setToolTipText(
+                            selectedFile.getAbsolutePath());
                 }
             }
         });
@@ -99,4 +153,5 @@ public class GUIConsole extends JFrame implements ChatIF {
     public static void main(String[] args) {
         GUIConsole gui = new GUIConsole("127.0.0.1", 5555);
     }
+
 }
