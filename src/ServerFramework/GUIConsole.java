@@ -8,8 +8,10 @@ import java.io.File;
 
 public class GUIConsole extends JFrame implements ChatIF {
 
+    // The connection to the server (created when the user clicks Open).
     ChatClient client;
 
+    // Chat and connection controls.
     private JButton closeB = new JButton("Close");
     private JButton openB = new JButton("Open");
     private JButton sendB = new JButton("Send");
@@ -23,14 +25,18 @@ public class GUIConsole extends JFrame implements ChatIF {
     private JLabel userLB = new JLabel("User Name: ", JLabel.RIGHT);
     private JLabel messageLB = new JLabel("Message: ", JLabel.RIGHT);
     private JTextArea messageList = new JTextArea();
+
     // Remember the local file selected by the user.
-// The file is not uploaded at this stage.
+    // The file is not uploaded until the user clicks Upload.
     private File selectedFile;
 
-// Open the file-selection window.
+    // Open the file-selection window.
     private JButton browseB = new JButton("Browse");
 
-// Display the selected filename.
+    // Send the selected file to the server.
+    private JButton uploadB = new JButton("Upload");
+
+    // Display the selected filename.
     private JLabel selectedFileLB = new JLabel("No file selected");
 
     public GUIConsole(String host, int port) {
@@ -40,6 +46,7 @@ public class GUIConsole extends JFrame implements ChatIF {
         setSize(300, 400);
         setLayout(new BorderLayout(5, 5));
 
+        // Panel holding the connection and chat controls.
         JPanel bottom = new JPanel();
 
         add("Center", messageList);
@@ -64,24 +71,29 @@ public class GUIConsole extends JFrame implements ChatIF {
         // Create a panel for the file-selection controls.
         JPanel fileSelectionPanel = new JPanel(new BorderLayout(5, 5));
 
-// Place the Browse button on the left.
+        // Place the Browse button on the left.
         fileSelectionPanel.add(browseB, BorderLayout.WEST);
 
-// Display the filename beside the button.
+        // Display the filename beside the Browse button.
         fileSelectionPanel.add(selectedFileLB, BorderLayout.CENTER);
 
-// Place the file-selection panel above the chat area.
+        // Place the Upload button on the right, beside the filename.
+        fileSelectionPanel.add(uploadB, BorderLayout.EAST);
+
+        // Place the file-selection panel above the chat area.
         add(fileSelectionPanel, BorderLayout.NORTH);
         setVisible(true);
 
-        //All event handlers here
+        // All event handlers here
+
+        // Run this code whenever the user clicks Send.
         sendB.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 send(messageTxF.getText());
             }
         });
 
-        //All event handlers here
+        // Run this code whenever the user clicks Open.
         openB.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 if (client != null && client.isConnected()) {
@@ -128,16 +140,48 @@ public class GUIConsole extends JFrame implements ChatIF {
             }
         });
 
+        // Run this code whenever the user clicks Upload.
+        uploadB.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+
+                // Stop if the client is not connected to the server.
+                if (client == null || !client.isConnected()) {
+                    display("Connect to the server before uploading.");
+
+                // Stop if the user has not chosen a file with Browse.
+                } else if (selectedFile == null) {
+                    display("Browse for a file first.");
+
+                } else {
+                    try {
+                        // Convert the file to bytes and send it to the server.
+                        client.uploadFile(selectedFile);
+
+                        // Tell the user the upload was sent.
+                        display("Uploaded: " + selectedFile.getName());
+                    } catch (IOException ex) {
+                        // The file could not be read or sent.
+                        display("Upload failed: " + ex.getMessage());
+                    }
+                }
+            }
+        });
+
     }
 
+    // Pass a chat message or #command to the client.
     public void send(String message) {
         client.handleMessageFromClientUI(message);
     }
 
+    // Show a message at the top of the chat area.
     public void display(String message) {
         messageList.insert(message + "\n", 0);
     }
 
+    // Create the client and connect to the server.
     public void connectToServer(String host, int port, String userName) {
         try {
             System.out.println("User Name as of C2Server:" + userName);
@@ -149,7 +193,7 @@ public class GUIConsole extends JFrame implements ChatIF {
         }
     }
 
-    //Test driver
+    // Test driver
     public static void main(String[] args) {
         GUIConsole gui = new GUIConsole("127.0.0.1", 5555);
     }

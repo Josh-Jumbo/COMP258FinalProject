@@ -3,6 +3,9 @@ package ServerFramework;
 import java.io.*;
 import java.util.ArrayList;
 
+// Used to read a whole file into a byte array.
+import java.nio.file.Files;
+
 /**
  * This class overrides some of the methods defined in the abstract superclass
  * in order to give more functionality to the client.
@@ -48,6 +51,8 @@ public class ChatClient extends AbstractClient {
         openConnection();
 
         System.out.println("User Name: " + userName);
+
+        // Tell the server who we are as soon as we connect.
         Envelope env = new Envelope("login", userName, "");
         sendToServer(env);
 
@@ -61,6 +66,7 @@ public class ChatClient extends AbstractClient {
      */
     public void handleMessageFromServer(Object msg) {
 
+        // Envelopes carry commands; anything else is plain chat text.
         if (msg instanceof Envelope) {
             handleEvelopeFromServer(msg);
         } else {
@@ -70,6 +76,8 @@ public class ChatClient extends AbstractClient {
 
     public void handleEvelopeFromServer(Object msg) {
         Envelope env = (Envelope) msg;
+
+        // The server answered #who with a list of user names in arg2.
         if (env.getCommand().equals("who")) {
 
             ArrayList<String> users = (ArrayList<String>) env.getArg2();
@@ -90,6 +98,7 @@ public class ChatClient extends AbstractClient {
      */
     public void handleMessageFromClientUI(String message) {
 
+        // Messages starting with # are commands; everything else is chat.
         if (message.charAt(0) == '#') {
 
             handleClientCommand(message);
@@ -102,6 +111,25 @@ public class ChatClient extends AbstractClient {
                 quit();
             }
         }
+    }
+
+    /**
+     * Converts a local file to a byte[] and sends it to the server.
+     * Envelope: command = #ftpUpload, arg1 = filename, arg2 = file bytes.
+     *
+     * @param file The local file chosen by the user.
+     * @throws IOException if the file cannot be read or sent.
+     */
+    public void uploadFile(File file) throws IOException {
+
+        // Read the entire file into memory as a byte array.
+        byte[] contents = Files.readAllBytes(file.toPath());
+
+        // Build the Envelope: command, filename, file contents.
+        Envelope env = new Envelope("#ftpUpload", file.getName(), contents);
+
+        // Send the Envelope to the server.
+        sendToServer(env);
     }
 
     /**
@@ -209,4 +237,4 @@ public class ChatClient extends AbstractClient {
     }
 
 }
-//End of ChatClient class
+    //End of ChatClient class

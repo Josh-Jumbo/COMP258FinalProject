@@ -3,6 +3,11 @@ package ServerFramework;
 import java.util.ArrayList;
 import java.io.File;
 
+// Thrown when a file cannot be written.
+import java.io.IOException;
+// Used to write a byte array to a file.
+import java.nio.file.Files;
+
 public class EchoServer extends AbstractServer {
     //Class variables *************************************************
 
@@ -39,6 +44,7 @@ public class EchoServer extends AbstractServer {
     public void handleMessageFromClient(Object msg, ConnectionToClient client) {
         System.out.println("Message received: " + msg + " from " + client);
 
+        // Envelopes carry commands; anything else is plain chat text.
         if (msg instanceof Envelope) {
 
             Envelope env = (Envelope) msg;
@@ -74,9 +80,49 @@ public class EchoServer extends AbstractServer {
             env.setArg2(users);
             this.sendDirectlyToClient(env, client);
 
+        // The client is uploading a file, so save it on the server.
+        } else if (env.getCommand().equals("#ftpUpload")) {
+            handleFtpUpload(env, client);
         }
     }
 
+    /**
+     * Rebuilds an uploaded file from the Envelope and stores it in uploads/.
+     *
+     * @param env The Envelope holding the filename (arg1) and bytes (arg2).
+     * @param client The connection that sent the file.
+     */
+    private void handleFtpUpload(Envelope env, ConnectionToClient client) {
+        try {
+            // Keep only the file name so "../" cannot escape the uploads folder.
+            String fileName = new File(env.getArg1()).getName();
+
+            // Get the file contents back out of the Envelope.
+            byte[] contents = (byte[]) env.getArg2();
+
+            // Create the uploads folder if it does not exist yet.
+            File uploadsDir = new File("uploads");
+            if (!uploadsDir.exists()) {
+                uploadsDir.mkdirs();
+            }
+
+            // Write the bytes to uploads/<filename>.
+            Files.write(new File(uploadsDir, fileName).toPath(), contents);
+
+            // Log the upload on the server console.
+            System.out.println("Saved upload: " + fileName
+                    + " (" + contents.length + " bytes)");
+
+            // Confirm to the client that the file arrived.
+            this.sendDirectlyToClient("Server received " + fileName, client);
+        } catch (IOException | ClassCastException e) {
+            // The file could not be saved, or arg2 was not a byte array.
+            e.printStackTrace();
+            this.sendDirectlyToClient("Upload failed on server.", client);
+        }
+    }
+
+    // Send a message or Envelope to one specific client connection.
     public void sendDirectlyToClient(Object message, ConnectionToClient client) {
         try {
             client.sendToClient(message);
@@ -85,6 +131,7 @@ public class EchoServer extends AbstractServer {
         }
     }
 
+    // Build a list of the user names of all connected clients.
     public ArrayList<String> getUsers() {
 
         ArrayList<String> users = new ArrayList<>();
@@ -100,6 +147,7 @@ public class EchoServer extends AbstractServer {
         return users;
     }
 
+    // Send a message to the client with the given user name.
     public void sendToAClient(Object msg, String user) {
         Thread[] clientThreadList = getClientConnections();
 
@@ -116,6 +164,7 @@ public class EchoServer extends AbstractServer {
         }
     }
 
+    // Send a message to every client in the same room as the sender.
     public void sendToAllClientsInRoom(Object msg, ConnectionToClient client) {
         Thread[] clientThreadList = getClientConnections();
         String room = client.getInfo("room").toString();
