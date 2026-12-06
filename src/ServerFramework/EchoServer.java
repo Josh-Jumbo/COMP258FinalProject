@@ -80,9 +80,13 @@ public class EchoServer extends AbstractServer {
             env.setArg2(users);
             this.sendDirectlyToClient(env, client);
 
-        // The client is uploading a file, so save it on the server.
+            // Save an uploaded file.
         } else if (env.getCommand().equals("#ftpUpload")) {
             handleFtpUpload(env, client);
+
+            // Return the names of the files stored on the server.
+        } else if (env.getCommand().equals("#ftplist")) {
+            handleFtpList(client);
         }
     }
 
@@ -119,6 +123,57 @@ public class EchoServer extends AbstractServer {
             // The file could not be saved, or arg2 was not a byte array.
             e.printStackTrace();
             this.sendDirectlyToClient("Upload failed on server.", client);
+        }
+    }
+
+    // Send the available filenames to the requesting client.
+    private void handleFtpList(ConnectionToClient client) {
+
+        try {
+            // Use the same folder as the upload method.
+            File uploadsDir = new File("uploads");
+
+            // Create the folder if no files have been uploaded yet.
+            Files.createDirectories(uploadsDir.toPath());
+
+            // Read the entries in the uploads folder.
+            File[] entries = uploadsDir.listFiles();
+
+            if (entries == null) {
+                sendDirectlyToClient(
+                        "Could not read the uploads folder.",
+                        client);
+
+            } else {
+                ArrayList<String> filenames = new ArrayList<>();
+
+                // Include files only, excluding subfolders.
+                for (int i = 0; i < entries.length; i++) {
+                    if (entries[i].isFile()) {
+                        filenames.add(entries[i].getName());
+                    }
+                }
+
+                // Arrange filenames alphabetically.
+                java.util.Collections.sort(filenames);
+
+                // Convert the names into an array for the response.
+                String[] fileArray = filenames.toArray(new String[0]);
+
+                // Put the filenames in arg2 of the envelope.
+                Envelope response = new Envelope(
+                        "#ftplist",
+                        "",
+                        fileArray);
+
+                // Reply only to the client that requested the list.
+                sendDirectlyToClient(response, client);
+            }
+
+        } catch (IOException ex) {
+            sendDirectlyToClient(
+                    "Could not list files: " + ex.getMessage(),
+                    client);
         }
     }
 
