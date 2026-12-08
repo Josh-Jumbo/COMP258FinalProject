@@ -77,18 +77,31 @@ public class ChatClient extends AbstractClient {
     public void handleEvelopeFromServer(Object msg) {
         Envelope env = (Envelope) msg;
 
-        // The server answered #who with a list of user names in arg2.
+        // Display the connected users returned by the server.
         if (env.getCommand().equals("who")) {
 
-            ArrayList<String> users = (ArrayList<String>) env.getArg2();
-            System.out.println("count:" + users.size());
-            for (int i = 0; i < users.size(); i++) {
+            ArrayList<String> users
+                    = (ArrayList<String>) env.getArg2();
 
+            System.out.println("count:" + users.size());
+
+            for (int i = 0; i < users.size(); i++) {
                 clientUI.display(users.get(i));
             }
 
-        }
+        } else if (env.getCommand().equals("#ftplist")) {
 
+            // Retrieve the filenames from the response envelope.
+            String[] filenames = (String[]) env.getArg2();
+
+            // Pass the filenames to the client interface.
+            clientUI.showServerFiles(filenames);
+
+            // Show how many files the server returned.
+            clientUI.display(
+                    "File list received: "
+                    + filenames.length + " file(s).");
+        }
     }
 
     /**
@@ -114,8 +127,8 @@ public class ChatClient extends AbstractClient {
     }
 
     /**
-     * Converts a local file to a byte[] and sends it to the server.
-     * Envelope: command = #ftpUpload, arg1 = filename, arg2 = file bytes.
+     * Converts a local file to a byte[] and sends it to the server. Envelope:
+     * command = #ftpUpload, arg1 = filename, arg2 = file bytes.
      *
      * @param file The local file chosen by the user.
      * @throws IOException if the file cannot be read or sent.
@@ -130,6 +143,28 @@ public class ChatClient extends AbstractClient {
 
         // Send the Envelope to the server.
         sendToServer(env);
+    }
+
+    // Ask the server for the names of the uploaded files.
+    public void requestFileList() {
+
+        if (isConnected()) {
+            try {
+                // No filename or file contents are needed for this request.
+                Envelope request = new Envelope("#ftplist", "", null);
+
+                // Send the request through the existing connection.
+                sendToServer(request);
+
+            } catch (IOException ex) {
+                clientUI.display(
+                        "Could not request the file list: "
+                        + ex.getMessage());
+            }
+
+        } else {
+            clientUI.display("Connect to the server first.");
+        }
     }
 
     /**
@@ -150,12 +185,11 @@ public class ChatClient extends AbstractClient {
     }
 
     public void handleClientCommand(String message) {
+// Request filenames when the user types #ftplist.
+        if (message.equals("#ftplist")) {
+            requestFileList();
 
-        if (message.equals("#quit")) {
-            clientUI.display("Shutting Down Client");
-            quit();
-
-        } else if (message.equals("#logoff")) {
+        } else if (message.equals("#quit")) {
             clientUI.display("Disconnecting from server");
             try {
                 closeConnection();

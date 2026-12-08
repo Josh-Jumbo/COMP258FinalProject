@@ -39,11 +39,22 @@ public class GUIConsole extends JFrame implements ChatIF {
     // Display the selected filename.
     private JLabel selectedFileLB = new JLabel("No file selected");
 
+    // Ask the server for its current list of files.
+    private JButton refreshFilesB = new JButton("Refresh Files");
+
+// Store the filenames displayed in the list.
+    private DefaultListModel<String> serverFileModel
+            = new DefaultListModel<>();
+
+// Display the filenames and allow one file to be selected.
+    private JList<String> serverFileList
+            = new JList<>(serverFileModel);
+
     public GUIConsole(String host, int port) {
 
         super("Simple Chat GUI");
 
-        setSize(300, 400);
+        setSize(750, 500);
         setLayout(new BorderLayout(5, 5));
 
         // Panel holding the connection and chat controls.
@@ -84,8 +95,32 @@ public class GUIConsole extends JFrame implements ChatIF {
         add(fileSelectionPanel, BorderLayout.NORTH);
         setVisible(true);
 
-        // All event handlers here
+        // Create a panel for the server's available files.
+        JPanel serverFilesPanel = new JPanel(new BorderLayout(5, 5));
 
+        // Add a heading around the panel.
+        serverFilesPanel.setBorder(
+                BorderFactory.createTitledBorder("Server Files"));
+
+        // Reserve space on the right side of the window.
+        serverFilesPanel.setPreferredSize(new Dimension(250, 200));
+
+        // Allow the user to select one filename at a time.
+        serverFileList.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION);
+
+        // Add scrolling when there are many filenames.
+        serverFilesPanel.add(
+                new JScrollPane(serverFileList),
+                BorderLayout.CENTER);
+
+        // Place the refresh button below the list.
+        serverFilesPanel.add(refreshFilesB, BorderLayout.SOUTH);
+
+        // Display the panel beside the chat area.
+        add(serverFilesPanel, BorderLayout.EAST);
+
+        // All event handlers here
         // Run this code whenever the user clicks Send.
         sendB.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
@@ -150,7 +185,7 @@ public class GUIConsole extends JFrame implements ChatIF {
                 if (client == null || !client.isConnected()) {
                     display("Connect to the server before uploading.");
 
-                // Stop if the user has not chosen a file with Browse.
+                    // Stop if the user has not chosen a file with Browse.
                 } else if (selectedFile == null) {
                     display("Browse for a file first.");
 
@@ -169,6 +204,20 @@ public class GUIConsole extends JFrame implements ChatIF {
             }
         });
 
+        // Request a fresh file list when the button is clicked.
+        refreshFilesB.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+
+                if (client == null || client.isConnected() == false) {
+                    display("Connect to the server first.");
+                } else {
+                    client.requestFileList();
+                }
+            }
+        });
+
     }
 
     // Pass a chat message or #command to the client.
@@ -176,9 +225,39 @@ public class GUIConsole extends JFrame implements ChatIF {
         client.handleMessageFromClientUI(message);
     }
 
-    // Show a message at the top of the chat area.
+    // Replace the visible list with the filenames from the server.
+    @Override
+    public void showServerFiles(String[] filenames) {
+
+        // Server responses arrive on a background thread.
+        // Update Swing controls on Swing's event thread.
+        SwingUtilities.invokeLater(new Runnable() {
+
+            @Override
+            public void run() {
+
+                // Remove the previous filenames.
+                serverFileModel.clear();
+
+                // Add the filenames from the latest response.
+                for (int i = 0; i < filenames.length; i++) {
+                    serverFileModel.addElement(filenames[i]);
+                }
+            }
+        });
+    }
+    // Display messages safely on Swing's event thread.
+
+    @Override
     public void display(String message) {
-        messageList.insert(message + "\n", 0);
+
+        SwingUtilities.invokeLater(new Runnable() {
+
+            @Override
+            public void run() {
+                messageList.insert(message + "\n", 0);
+            }
+        });
     }
 
     // Create the client and connect to the server.

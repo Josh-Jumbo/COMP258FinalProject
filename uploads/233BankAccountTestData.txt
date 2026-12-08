@@ -1,0 +1,8 @@
+7
+1001 Danny Vito D 3200.50 7 9 2023
+1002 Kaitlyn Olsen D 6400.20 4 12 2022
+1003 Marjorie Simpson J 5576.57 1 12 2022
+1004 Tetsuo Shima A 2200.15 2 3 2021
+1005 Amy Santiago B 36000.40 9 8 2019
+1006 Jonas Kahnwald M 1100.21 10 9 2021
+1007 Pedro Pascal B 500.97 12 12 2022
