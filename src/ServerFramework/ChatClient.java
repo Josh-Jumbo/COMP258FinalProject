@@ -101,6 +101,11 @@ public class ChatClient extends AbstractClient {
             clientUI.display(
                     "File list received: "
                     + filenames.length + " file(s).");
+
+        // The server answered #ftpget with the file's bytes in arg2.
+        } else if (env.getCommand().equals("#ftpget")) {
+
+            saveDownloadedFile(env);
         }
     }
 
@@ -168,6 +173,66 @@ public class ChatClient extends AbstractClient {
     }
 
     /**
+     * Asks the server to send one of its stored files.
+     * Envelope: command = #ftpget, arg1 = filename.
+     *
+     * @param fileName The name of the file chosen from the list.
+     */
+    public void requestFile(String fileName) {
+
+        if (isConnected()) {
+            try {
+                // Only the name is needed; the server finds the file itself.
+                Envelope request = new Envelope("#ftpget", fileName);
+
+                // Send the request through the existing connection.
+                sendToServer(request);
+
+            } catch (IOException ex) {
+                clientUI.display(
+                        "Could not request the file: "
+                        + ex.getMessage());
+            }
+
+        } else {
+            clientUI.display("Connect to the server first.");
+        }
+    }
+
+    /**
+     * Saves a file received from the server into the local downloads folder.
+     *
+     * @param env The Envelope holding the filename (arg1) and bytes (arg2).
+     */
+    private void saveDownloadedFile(Envelope env) {
+        try {
+            // Keep only the file name so "../" cannot escape the folder.
+            String fileName = new File(env.getArg1()).getName();
+
+            // Get the file contents back out of the Envelope.
+            byte[] contents = (byte[]) env.getArg2();
+
+            // Create the downloads folder if it does not exist yet.
+            File downloadsDir = new File("downloads");
+            if (!downloadsDir.exists()) {
+                downloadsDir.mkdirs();
+            }
+
+            // Write the bytes to downloads/<filename>.
+            File saved = new File(downloadsDir, fileName);
+            Files.write(saved.toPath(), contents);
+
+            // Tell the user where the file was saved.
+            clientUI.display("Downloaded " + fileName
+                    + " to " + saved.getAbsolutePath());
+
+        } catch (IOException | ClassCastException e) {
+            // The file could not be saved, or arg2 was not a byte array.
+            clientUI.display("Download failed: " + e.getMessage());
+        }
+    }
+
+    /**
      * This method terminates the client.
      */
     public void quit() {
@@ -188,6 +253,16 @@ public class ChatClient extends AbstractClient {
 // Request filenames when the user types #ftplist.
         if (message.equals("#ftplist")) {
             requestFileList();
+
+        // Request a file when the user types #ftpget filename.
+        } else if (message.indexOf("#ftpget") == 0) {
+
+            String fileName = message.substring(7).trim();
+            if (fileName.isEmpty()) {
+                clientUI.display("Usage: #ftpget filename");
+            } else {
+                requestFile(fileName);
+            }
 
         } else if (message.equals("#quit")) {
             clientUI.display("Disconnecting from server");
@@ -271,4 +346,3 @@ public class ChatClient extends AbstractClient {
     }
 
 }
-    //End of ChatClient class

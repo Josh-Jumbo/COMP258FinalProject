@@ -18,7 +18,7 @@ public class GUIConsole extends JFrame implements ChatIF {
     private JButton quitB = new JButton("Quit");
     private JTextField portTxF = new JTextField("5555");
     private JTextField hostTxF = new JTextField("127.0.0.1");
-    private JTextField userTxF = new JTextField("        ");
+    private JTextField userTxF = new JTextField("");
     private JTextField messageTxF = new JTextField("");
     private JLabel portLB = new JLabel("Port: ", JLabel.RIGHT);
     private JLabel hostLB = new JLabel("Host: ", JLabel.RIGHT);
@@ -41,6 +41,9 @@ public class GUIConsole extends JFrame implements ChatIF {
 
     // Ask the server for its current list of files.
     private JButton refreshFilesB = new JButton("Refresh Files");
+
+    // Ask the server to send the file chosen in the list.
+    private JButton downloadB = new JButton("Download");
 
 // Store the filenames displayed in the list.
     private DefaultListModel<String> serverFileModel
@@ -93,7 +96,6 @@ public class GUIConsole extends JFrame implements ChatIF {
 
         // Place the file-selection panel above the chat area.
         add(fileSelectionPanel, BorderLayout.NORTH);
-        setVisible(true);
 
         // Create a panel for the server's available files.
         JPanel serverFilesPanel = new JPanel(new BorderLayout(5, 5));
@@ -114,8 +116,11 @@ public class GUIConsole extends JFrame implements ChatIF {
                 new JScrollPane(serverFileList),
                 BorderLayout.CENTER);
 
-        // Place the refresh button below the list.
-        serverFilesPanel.add(refreshFilesB, BorderLayout.SOUTH);
+        // Stack the Refresh and Download buttons below the list.
+        JPanel fileButtonsPanel = new JPanel(new GridLayout(2, 1, 5, 5));
+        fileButtonsPanel.add(refreshFilesB);
+        fileButtonsPanel.add(downloadB);
+        serverFilesPanel.add(fileButtonsPanel, BorderLayout.SOUTH);
 
         // Display the panel beside the chat area.
         add(serverFilesPanel, BorderLayout.EAST);
@@ -136,7 +141,7 @@ public class GUIConsole extends JFrame implements ChatIF {
                 } else {
                     String host = hostTxF.getText();
                     int port = Integer.parseInt(portTxF.getText());
-                    String userName = userTxF.getText();
+                    String userName = userTxF.getText().trim();
                     System.out.println("User Name as of OpenB:" + userName);
 
                     connectToServer(host, port, userName);
@@ -217,6 +222,32 @@ public class GUIConsole extends JFrame implements ChatIF {
                 }
             }
         });
+
+        // Request the highlighted file when Download is clicked.
+        downloadB.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+
+                // Find out which file the user picked in the list.
+                String chosen = serverFileList.getSelectedValue();
+
+                if (client == null || client.isConnected() == false) {
+                    display("Connect to the server first.");
+
+                    // Stop if nothing is selected in the list.
+                } else if (chosen == null) {
+                    display("Choose a file from the list first.");
+
+                } else {
+                    // Ask the server for the chosen file.
+                    client.requestFile(chosen);
+                }
+            }
+        });
+
+        // Show the window only after every component has been added.
+        setVisible(true);
 
     }
 
