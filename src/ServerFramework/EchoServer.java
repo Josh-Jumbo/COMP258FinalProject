@@ -87,6 +87,10 @@ public class EchoServer extends AbstractServer {
             // Return the names of the files stored on the server.
         } else if (env.getCommand().equals("#ftplist")) {
             handleFtpList(client);
+
+            // Send one stored file to the client that asked for it.
+        } else if (env.getCommand().equals("#ftpget")) {
+            handleFtpGet(env, client);
         }
     }
 
@@ -173,6 +177,46 @@ public class EchoServer extends AbstractServer {
         } catch (IOException ex) {
             sendDirectlyToClient(
                     "Could not list files: " + ex.getMessage(),
+                    client);
+        }
+    }
+
+    /**
+     * Sends the requested file from uploads/ back to the client.
+     *
+     * @param env The Envelope holding the requested filename (arg1).
+     * @param client The connection that asked for the file.
+     */
+    private void handleFtpGet(Envelope env, ConnectionToClient client) {
+        try {
+            // Keep only the file name so "../" cannot escape the uploads folder.
+            String fileName = new File(env.getArg1()).getName();
+            File file = new File("uploads", fileName);
+
+            // Tell the client if the file does not exist.
+            if (!file.isFile()) {
+                sendDirectlyToClient(
+                        "File not found on server: " + fileName,
+                        client);
+                return;
+            }
+
+            // Read the file into a byte array.
+            byte[] contents = Files.readAllBytes(file.toPath());
+
+            // Reply with the same command, the filename and the bytes.
+            sendDirectlyToClient(
+                    new Envelope("#ftpget", fileName, contents),
+                    client);
+
+            // Log the download on the server console.
+            System.out.println("Sent download: " + fileName
+                    + " (" + contents.length + " bytes)");
+
+        } catch (IOException ex) {
+            // The file exists but could not be read.
+            sendDirectlyToClient(
+                    "Download failed on server: " + ex.getMessage(),
                     client);
         }
     }
@@ -296,4 +340,3 @@ public class EchoServer extends AbstractServer {
     }
 
 }
-//End of EchoServer class
